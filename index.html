@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Jarvis</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a27;
+      --panel-2: #1b2436;
+      --line: #273248;
+      --text: #e8eef9;
+      --muted: #93a2bd;
+      --accent: #38bdf8;
+      --accent-dark: #0ea5e9;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      padding-top: max(12px, env(safe-area-inset-top));
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      box-shadow: 0 0 8px rgba(147, 162, 189, 0.3);
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.err { background: var(--err); box-shadow: 0 0 8px var(--err); }
+
+    .header-actions { display: flex; gap: 8px; }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:active { opacity: 0.8; }
+    button.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .empty {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 290px;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 10px 13px;
+      border-radius: 14px;
+      line-height: 1.5;
+      font-size: 14.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent-dark);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-bottom-left-radius: 4px;
+    }
+    .think {
+      font-size: 12.5px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 9px;
+      margin-bottom: 8px;
+    }
+    .think summary { cursor: pointer; font-weight: 600; margin-bottom: 4px; }
+
+    footer {
+      padding: 10px 12px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      resize: none;
+      max-height: 120px;
+      min-height: 42px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+
+    /* Ayarlar Paneli */
+    #drawer {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      justify-content: flex-end;
+      z-index: 20;
+    }
+    #drawer.open { display: flex; }
+
+    .sheet {
+      width: min(100%, 380px);
+      height: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sheet h2 { font-size: 16px; margin-bottom: 2px; }
+    .row { display: flex; flex-direction: column; gap: 5px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .presets button { font-size: 12px; padding: 6px 9px; }
+
+    label { font-size: 12px; color: var(--muted); }
+    input, .sheet textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    #statusText { font-size: 12.5px; color: var(--muted); min-height: 18px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .check-row input { width: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="statusDot" class="dot"></span>
+      <span>JARVIS</span>
+    </div>
+    <div class="header-actions">
+      <button id="clearBtn" type="button">Temizle</button>
+      <button id="settingsBtn" type="button">Ayarlar</button>
+    </div>
+  </header>
+
+  <main id="chat"></main>
+
+  <footer>
+    <button id="micBtn" type="button" title="Sesli giriş">Mik</button>
+    <textarea id="input" rows="1" placeholder="Bir şey yaz..."></textarea>
+    <button id="sendBtn" class="primary" type="button">Gönder</button>
+  </footer>
+
+  <div id="drawer">
+    <div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>Sunucu ve Parametreler</h2>
+        <button id="closeBtn" type="button">Kapat</button>
+      </div>
+
+      <div class="row">
+        <label>Sunucu Adresi (Kaggle Tünel URL)</label>
+        <input id="serverUrl" type="url" placeholder="https://ornek.trycloudflare.com" />
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="testBtn" type="button">Bağlantıyı Test Et</button>
+          <span id="statusText">Henüz bağlanılmadı</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <label>Hazır Model Profilleri</label>
+        <div class="presets">
+          <button type="button" data-preset="qwen_fast">Qwen3.6 Hızlı</button>
+          <button type="button" data-preset="qwen_think">Qwen3.6 Düşünen</button>
+          <button type="button" data-preset="gemma4">Gemma 4 26B</button>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="row">
+          <label>temperature</label>
+          <input id="temperature" type="number" step="0.05" min="0" max="2" />
+        </div>
+        <div class="row">
+          <label>top_p</label>
+          <input id="topP" type="number" step="0.01" min="0" max="1" />
+        </div>
+        <div class="row">
+          <label>top_k</label>
+          <input id="topK" type="number" step="1" min="1" max="200" />
+        </div>
+        <div class="row">
+          <label>min_p</label>
+          <input id="minP" type="number" step="0.01" min="0" max="1" />
+        </div>
+        <div class="row">
+          <label>presence_penalty</label>
+          <input id="presencePenalty" type="number" step="0.1" min="0" max="2" />
+        </div>
+        <div class="row">
+          <label>max_tokens</label>
+          <input id="maxTokens" type="number" step="64" min="64" max="16384" />
+        </div>
+      </div>
+
+      <div class="row">
+        <label>Sistem Talimatı</label>
+        <textarea id="systemPrompt" rows="3"></textarea>
+      </div>
+
+      <label class="check-row">
+        <input id="ttsToggle" type="checkbox" />
+        <span>Cevapları sesli oku (telefon tarayıcısı)</span>
+      </label>
+
+      <button id="saveBtn" class="primary" type="button">Ayarları Kaydet</button>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = {
+      qwen_fast:  { temperature: 0.7, topP: 0.8,  topK: 20, minP: 0.0, presencePenalty: 1.5, maxTokens: 2048 },
+      qwen_think: { temperature: 1.0, topP: 0.95, topK: 20, minP: 0.0, presencePenalty: 1.5, maxTokens: 4096 },
+      gemma4:     { temperature: 1.0, topP: 0.95, topK: 64, minP: 0.0, presencePenalty: 0.0, maxTokens: 2048 }
+    };
+
+    const DEFAULTS = {
+      serverUrl: "",
+      temperature: 0.7,
+      topP: 0.8,
+      topK: 20,
+      minP: 0.0,
+      presencePenalty: 1.5,
+      maxTokens: 2048,
+      systemPrompt: "Sen Jarvis'sin. Türkçe, net, pratik ve çözüm odaklı cevaplar ver.",
+      tts: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let config = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("jarvis_cfg") || "{}") };
+    let history = JSON.parse(localStorage.getItem("jarvis_hist") || "[]");
+    let controller = null;
+
+    function syncForm() {
+      $("serverUrl").value = config.serverUrl;
+      $("temperature").value = config.temperature;
+      $("topP").value = config.topP;
+      $("topK").value = config.topK;
+      $("minP").value = config.minP;
+      $("presencePenalty").value = config.presencePenalty;
+      $("maxTokens").value = config.maxTokens;
+      $("systemPrompt").value = config.systemPrompt;
+      $("ttsToggle").checked = Boolean(config.tts);
+    }
+
+    function readForm() {
+      config = {
+        serverUrl: $("serverUrl").value.trim().replace(/\/+$/, ""),
+        temperature: parseFloat($("temperature").value) || 0.7,
+        topP: parseFloat($("topP").value) || 0.8,
+        topK: parseInt($("topK").value, 10) || 20,
+        minP: parseFloat($("minP").value) || 0.0,
+        presencePenalty: parseFloat($("presencePenalty").value) || 0.0,
+        maxTokens: parseInt($("maxTokens").value, 10) || 2048,
+        systemPrompt: $("systemPrompt").value.trim(),
+        tts: $("ttsToggle").checked
+      };
+      localStorage.setItem("jarvis_cfg", JSON.stringify(config));
+    }
+
+    function setDot(state, text) {
+      $("statusDot").className = "dot" + (state ? " " + state : "");
+      if (text) $("statusText").textContent = text;
+    }
+
+    function createMsgEl(role, content = "", reasoning = "") {
+      const box = document.createElement("div");
+      box.className = "msg " + role;
+
+      let thinkBody = null;
+      if (role === "assistant") {
+        const det = document.createElement("details");
+        det.className = "think";
+        det.style.display = reasoning ? "block" : "none";
+        const sum = document.createElement("summary");
+        sum.textContent = "Düşünce süreci";
+        thinkBody = document.createElement("div");
+        thinkBody.textContent = reasoning;
+        det.append(sum, thinkBody);
+        box.appendChild(det);
+      }
+
+      const textEl = document.createElement("div");
+      textEl.textContent = content;
+      box.appendChild(textEl);
+      return { box, textEl, thinkBody };
+    }
+
+    function renderHistory() {
+      const chat = $("chat");
+      chat.innerHTML = "";
+      if (!history.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Arayüz hazır. Sunucuyu kurunca Ayarlar bölümünden tünel adresini girip bağlanabilirsin.";
+        chat.appendChild(empty);
+        return;
+      }
+      for (const m of history) {
+        chat.appendChild(createMsgEl(m.role, m.content, m.reasoning || "").box);
+      }
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function speak(text) {
+      if (!config.tts || !("speechSynthesis" in window) || !text) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "tr-TR";
+      speechSynthesis.speak(u);
+    }
+
+    async function testConnection() {
+      readForm();
+      if (!config.serverUrl) {
+        setDot("err", "Önce sunucu adresi gir.");
+        return;
+      }
+      setDot("", "Kontrol ediliyor...");
+      try {
+        const res = await fetch(config.serverUrl + "/health", { method: "GET" });
+        if (res.ok) setDot("ok", "Bağlı (hazır)");
+        else setDot("err", "Hata kodu: " + res.status);
+      } catch {
+        setDot("err", "Ulaşılamadı (tünel/sunucu kapalı olabilir)");
+      }
+    }
+
+    async function sendMessage() {
+      if (controller) {
+        controller.abort();
+        return;
+      }
+      const text = $("input").value.trim();
+      if (!text) return;
+      if (!config.serverUrl) {
+        $("drawer").classList.add("open");
+        setDot("err", "Sunucuyu bağlayınca mesaj gönderebilirsin.");
+        return;
+      }
+
+      $("input").value = "";
+      $("input").style.height = "auto";
+      if (!history.length) $("chat").innerHTML = "";
+
+      history.push({ role: "user", content: text });
+      $("chat").appendChild(createMsgEl("user", text).box);
+
+      const ai = createMsgEl("assistant", "...");
+      $("chat").appendChild(ai.box);
+      $("chat").scrollTop = $("chat").scrollHeight;
+
+      const messages = [];
+      if (config.systemPrompt) messages.push({ role: "system", content: config.systemPrompt });
+      for (const m of history) messages.push({ role: m.role, content: m.content });
+
+      controller = new AbortController();
+      $("sendBtn").textContent = "Durdur";
+
+      let fullText = "";
+      let fullReasoning = "";
+
+      try {
+        const res = await fetch(config.serverUrl + "/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            messages,
+            temperature: config.temperature,
+            top_p: config.topP,
+            top_k: config.topK,
+            min_p: config.minP,
+            presence_penalty: config.presencePenalty,
+            max_tokens: config.maxTokens,
+            stream: true
+          })
+        });
+
+        if (!res.ok) throw new Error("Sunucu hatası: " + res.status);
+        setDot("ok", "Bağlı");
+        ai.textEl.textContent = "";
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const raw of lines) {
+            const line = raw.trim();
+            if (!line.startsWith("data:")) continue;
+            const data = line.slice(5).trim();
+            if (data === "[DONE]") continue;
+            try {
+              const json = JSON.parse(data);
+              const delta = json.choices?.[0]?.delta || {};
+              if (delta.reasoning_content) {
+                fullReasoning += delta.reasoning_content;
+                ai.thinkBody.parentElement.style.display = "block";
+                ai.thinkBody.textContent = fullReasoning;
+              }
+              if (delta.content) {
+                fullText += delta.content;
+                ai.textEl.textContent = fullText;
+              }
+              $("chat").scrollTop = $("chat").scrollHeight;
+            } catch {}
+          }
+        }
+
+        history.push({ role: "assistant", content: fullText, reasoning: fullReasoning });
+        localStorage.setItem("jarvis_hist", JSON.stringify(history));
+        speak(fullText);
+      } catch (err) {
+        if (err.name === "AbortError") {
+          if (fullText) {
+            history.push({ role: "assistant", content: fullText, reasoning: fullReasoning });
+            localStorage.setItem("jarvis_hist", JSON.stringify(history));
+          }
+        } else {
+          setDot("err", "Bağlantı koptu");
+          ai.textEl.textContent = "Sunucuya ulaşılamadı. Kaggle oturumunun ve tünelin açık olduğundan emin ol.";
+        }
+      } finally {
+        controller = null;
+        $("sendBtn").textContent = "Gönder";
+      }
+    }
+
+    // Sesli giriş (telefon tarayıcısının yerleşik özelliği)
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      const rec = new SR();
+      rec.lang = "tr-TR";
+      rec.interimResults = false;
+      $("micBtn").onclick = () => {
+        try { rec.start(); $("micBtn").textContent = "..."; } catch {}
+      };
+      rec.onresult = (e) => {
+        $("input").value += (e.results[0][0].transcript || "") + " ";
+      };
+      rec.onend = () => { $("micBtn").textContent = "Mik"; };
+    } else {
+      $("micBtn").style.display = "none";
+    }
+
+    $("settingsBtn").onclick = () => { syncForm(); $("drawer").classList.add("open"); };
+    $("closeBtn").onclick = () => $("drawer").classList.remove("open");
+    $("saveBtn").onclick = () => { readForm(); $("drawer").classList.remove("open"); };
+    $("testBtn").onclick = testConnection;
+    $("clearBtn").onclick = () => {
+      history = [];
+      localStorage.removeItem("jarvis_hist");
+      renderHistory();
+    };
+    $("sendBtn").onclick = sendMessage;
+    $("input").addEventListener("input", (e) => {
+      e.target.style.height = "auto";
+      e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
+    });
+    $("input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.onclick = () => {
+        const p = PRESETS[btn.dataset.preset];
+        $("temperature").value = p.temperature;
+        $("topP").value = p.topP;
+        $("topK").value = p.topK;
+        $("minP").value = p.minP;
+        $("presencePenalty").value = p.presencePenalty;
+        $("maxTokens").value = p.maxTokens;
+      };
+    });
+
+    syncForm();
+    renderHistory();
+  </script>
+</body>
+</html>
